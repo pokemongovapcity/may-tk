@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Máy TK">
+<title>Máy TK</title>
+<style>
+  body { font-family: -apple-system, Helvetica, Arial, sans-serif; margin: 0; padding: 16px; background: #f2f2f7; color: #111; }
+  h1 { font-size: 22px; margin: 4px 0 12px; }
+  #tt { background: #fff; border-radius: 12px; padding: 14px; font-size: 17px; margin-bottom: 14px; }
+  #tt b { display: block; font-size: 19px; margin-bottom: 4px; }
+  .bat { color: #1a7f37; } .tat { color: #b42318; }
+  button { display: block; width: 100%; font-size: 20px; padding: 16px; margin: 0 0 10px; border: 0; border-radius: 12px; background: #fff; color: #111; -webkit-appearance: none; }
+  button.do { background: #b42318; color: #fff; }
+  button.xanh { background: #1a7f37; color: #fff; }
+  .hang { display: flex; } .hang button { margin-right: 10px; } .hang button:last-child { margin-right: 0; }
+  #ls { font-size: 13px; color: #555; white-space: pre-wrap; margin-top: 8px; }
+  #loi { color: #b42318; font-size: 15px; }
+</style>
+</head>
+<body>
+<h1>Máy thư ký</h1>
+<div id="tt"><b>Đang kiểm tra…</b><span id="ct"></span><div id="ls"></div></div>
+<div id="loi"></div>
+<button onclick="gui('manhinh')">Tắt màn hình</button>
+<div class="hang">
+  <button onclick="gui('tat30','Hẹn TẮT MÁY sau 30 phút?')">Tắt sau 30 phút</button>
+  <button onclick="gui('tat60','Hẹn TẮT MÁY sau 1 giờ?')">Tắt sau 1 giờ</button>
+</div>
+<button class="xanh" onclick="gui('huy')">HỦY hẹn tắt</button>
+<button class="do" onclick="gui('tat','TẮT MÁY sau 1 phút?\n(File chưa lưu sẽ mất)')">Tắt máy</button>
+<button onclick="gui('khoidonglai','KHỞI ĐỘNG LẠI máy sau 1 phút?')">Khởi động lại</button>
+<button onclick="hoi()">↻ Cập nhật trạng thái</button>
+<script>
+var KENH = (location.hash || '').replace('#', '');
+var GOC = 'https://ntfy.sh/';
+function $(id) { return document.getElementById(id); }
+function dich(s) {
+  return s.replace('MAY TK VUA BAT', 'Máy vừa bật')
+    .replace('MAY TK DANG BAT - khong co hen tat', 'Đang bật – không hẹn tắt')
+    .replace('MAY TK DANG BAT - hen tat may luc', 'Đang bật – hẹn TẮT lúc')
+    .replace('MAY TK DANG BAT - hen khoi dong lai luc', 'Đang bật – hẹn KHỞI ĐỘNG LẠI lúc')
+    .replace('Da nhan: TAT MAN HINH (may van chay)', 'Đã tắt màn hình (máy vẫn chạy)')
+    .replace('Da nhan: TAT MAY luc', 'Đã hẹn TẮT lúc')
+    .replace('Da nhan: KHOI DONG LAI luc', 'Đã hẹn KHỞI ĐỘNG LẠI lúc')
+    .replace('(bam Huy de dung)', '')
+    .replace('Da nhan: HUY - da huy hen', 'Đã HỦY hẹn')
+    .replace('Da nhan: HUY - khong co hen nao', 'Hủy: không có hẹn nào');
+}
+function xhr(method, url, body, ok, loi) {
+  var r = new XMLHttpRequest();
+  r.open(method, url, true);
+  r.timeout = 10000;
+  r.onload = function () { if (r.status >= 200 && r.status < 300) ok(r.responseText); else loi('Lỗi ' + r.status); };
+  r.onerror = function () { loi('Không kết nối được mạng'); };
+  r.ontimeout = function () { loi('Mạng chậm, thử lại'); };
+  r.send(body || null);
+}
+var MOC = 0, LAN = 0;
+function doc() {
+  xhr('GET', GOC + KENH + '-tl/json?poll=1&since=' + MOC, null, function (t) {
+    var dong = t.split('\n'), tin = [], i, m;
+    for (i = 0; i < dong.length; i++) { if (!dong[i]) continue; try { m = JSON.parse(dong[i]); if (m.event === 'message') tin.push(m.message); } catch (e) {} }
+    if (!tin.length) {
+      if (++LAN < 4) { setTimeout(doc, 2500); return; }
+      $('tt').innerHTML = '<b class="tat">Máy không trả lời</b>Máy đã TẮT hoặc mất mạng.<div id="ls"></div>';
+      return;
+    }
+    var cuoi = dich(tin[tin.length - 1]);
+    $('tt').innerHTML = '<b class="bat">Máy đang BẬT</b>' + cuoi + '<div id="ls"></div>';
+  }, function (e) { $('loi').innerHTML = e; });
+}
+function batDau() { MOC = Math.floor(Date.now() / 1000) - 3; LAN = 0; }
+function hoi() {
+  batDau(); $('loi').innerHTML = '';
+  $('tt').innerHTML = '<b>Đang hỏi máy…</b><div id="ls"></div>';
+  xhr('POST', GOC + KENH, 'trangthai', function () { setTimeout(doc, 2500); }, function (e) { $('loi').innerHTML = e; });
+}
+function gui(lenh, hoiLai) {
+  if (hoiLai && !confirm(hoiLai)) return;
+  batDau(); $('loi').innerHTML = '';
+  $('tt').innerHTML = '<b>Đang gửi lệnh…</b><div id="ls"></div>';
+  xhr('POST', GOC + KENH, lenh, function () { setTimeout(doc, 2500); }, function (e) { $('loi').innerHTML = e; });
+}
+if (!KENH) { $('tt').innerHTML = '<b class="tat">Thiếu mã kênh</b>Hãy mở bằng đúng đường link đã được gửi.'; }
+else hoi();
+</script>
+</body>
+</html>
