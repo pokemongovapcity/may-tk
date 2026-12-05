@@ -12,7 +12,9 @@
   body { font-family: -apple-system, Helvetica, Arial, sans-serif; margin: 0; padding: 18px 16px 30px; background: #eef1f6; color: #1c1c1e; }
   h1 { font-size: 26px; margin: 6px 4px 14px; letter-spacing: -0.3px; }
   #tt { border-radius: 18px; padding: 16px 18px; font-size: 17px; margin-bottom: 16px; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.06); border-left: 8px solid #c7c7cc; }
-  #tt.bat { border-left-color: #22a04b; } #tt.tat { border-left-color: #d92d20; }
+  #tt.bat { border-left-color: #22a04b; } #tt.hen { border-left-color: #f79009; }
+  #dh { font-size: 40px; font-weight: 700; color: #b54708; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .hen b { color: #1a7f37; } #tt.tat { border-left-color: #d92d20; }
   #tt b { display: block; font-size: 21px; margin-bottom: 4px; }
   .bat b { color: #1a7f37; } .tat b { color: #b42318; }
   .luoi { display: flex; flex-wrap: wrap; justify-content: space-between; }
@@ -66,7 +68,18 @@ function xhr(method, url, body, ok, loi) {
   r.ontimeout = function () { loi('Mạng chậm, thử lại'); };
   r.send(body || null);
 }
-var MOC = 0, LAN = 0;
+var MOC = 0, LAN = 0, DH = null;
+function dem(ts) {
+  if (DH) clearInterval(DH);
+  function chay() {
+    var con = ts - Math.floor(Date.now() / 1000), o = $('dh');
+    if (!o) { clearInterval(DH); return; }
+    if (con <= 0) { clearInterval(DH); o.innerHTML = 'Máy đang tắt…'; setTimeout(hoi, 20000); return; }
+    var g = Math.floor(con / 3600), p = Math.floor(con % 3600 / 60), gi = con % 60;
+    o.innerHTML = 'Còn ' + (g ? g + ':' + (p < 10 ? '0' : '') : '') + p + ':' + (gi < 10 ? '0' : '') + gi;
+  }
+  chay(); DH = setInterval(chay, 1000);
+}
 function doc() {
   xhr('GET', GOC + KENH + '-tl/json?poll=1&since=' + MOC, null, function (t) {
     var dong = t.split('\n'), tin = [], i, m;
@@ -76,8 +89,11 @@ function doc() {
       $('tt').className='tat'; $('tt').innerHTML = '<b>Máy không trả lời</b>Máy đã TẮT hoặc mất mạng.<div id="ls"></div>';
       return;
     }
-    var cuoi = dich(tin[tin.length - 1]);
-    $('tt').className='bat'; $('tt').innerHTML = '<b>Máy đang BẬT</b>' + cuoi + '<div id="ls"></div>';
+    var goc = tin[tin.length - 1], k = /\[ts=(\d+)\]/.exec(goc);
+    var cuoi = dich(goc.replace(/\s*\[ts=\d+\]/, ''));
+    $('tt').className = k ? 'hen' : 'bat';
+    $('tt').innerHTML = '<b>Máy đang BẬT</b>' + cuoi + (k ? '<div id="dh"></div>' : '') + '<div id="ls"></div>';
+    if (k) dem(parseInt(k[1], 10)); else if (DH) clearInterval(DH);
   }, function (e) { $('loi').innerHTML = e; });
 }
 function batDau() { MOC = Math.floor(Date.now() / 1000) - 3; LAN = 0; }
