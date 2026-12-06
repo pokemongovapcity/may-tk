@@ -26,29 +26,39 @@
   button.do { background: #d92d20; color: #fff; }
   button.cam { background: #f79009; color: #fff; }
   button.nhe { background: transparent; box-shadow: none; color: #2563eb; font-weight: 500; padding: 10px; }
+  #tt { width: 100%; text-align: left; font-weight: 400; display: block; cursor: pointer; }
+  #tt.scan { border-left-color: #2563eb; } .scan b { color: #1d4ed8; }
+  #tt.loi { border-left-color: #d92d20; background: #fff5f5; } .loi b { color: #b42318; }
+  #tt.ban { border-left-color: #f79009; } .ban b { color: #b54708; }
+  #cham { display: block; font-size: 13px; color: #2563eb; margin-top: 8px; }
+  button.scan { width: 100%; background: #2563eb; color: #fff; font-size: 22px; padding: 22px 8px 20px; margin-bottom: 16px; }
+  button.scan span { font-size: 40px; }
+  button:disabled { opacity: .45; }
   #ls { font-size: 13px; color: #666; }
   #loi { color: #b42318; font-size: 15px; margin: 0 4px 10px; }
 </style>
 </head>
 <body>
 <h1>🖥 Máy thư ký</h1>
-<div id="tt"><b>Đang kiểm tra…</b><div id="ls"></div></div>
+<button id="tt" onclick="hoi()"><b>Đang kiểm tra…</b></button>
 <div id="loi"></div>
 <div class="luoi">
+  <button id="nutscan" class="scan" onclick="gui('scan')"><span>📠</span>SCAN</button>
   <button onclick="gui('manhinh')"><span>🌙</span>Tắt màn hình</button>
   <button class="xanh" onclick="gui('huy')"><span>✋</span>Hủy hẹn tắt</button>
   <button onclick="gui('tat30','Hẹn TẮT MÁY sau 30 phút?')"><span>⏱</span>Tắt sau 30 phút</button>
   <button onclick="gui('tat60','Hẹn TẮT MÁY sau 1 giờ?')"><span>⏰</span>Tắt sau 1 giờ</button>
   <button class="cam" onclick="gui('khoidonglai','KHỞI ĐỘNG LẠI máy sau 1 phút?')"><span>🔄</span>Khởi động lại</button>
   <button class="do" onclick="gui('tat','TẮT MÁY sau 1 phút?\n(File chưa lưu sẽ mất)')"><span>⏻</span>Tắt máy</button>
-  <button class="rong nhe" onclick="hoi()">↻ Cập nhật trạng thái</button>
 </div>
 <script>
 var KENH = (location.hash || '').replace('#', '');
 var GOC = 'https://ntfy.sh/';
+var CHAM = '<span id="cham">Chạm vào ô này để cập nhật</span>';
 function $(id) { return document.getElementById(id); }
 function dich(s) {
-  return s.replace('MAY TK VUA BAT', 'Máy vừa bật')
+  return s.replace(' - DANG SCAN', '')
+    .replace('MAY TK VUA BAT', 'Máy vừa bật')
     .replace('MAY TK DANG BAT - khong co hen tat', 'Đang bật – không hẹn tắt')
     .replace('MAY TK DANG BAT - hen tat may luc', 'Đang bật – hẹn TẮT lúc')
     .replace('MAY TK DANG BAT - hen khoi dong lai luc', 'Đang bật – hẹn KHỞI ĐỘNG LẠI lúc')
@@ -68,7 +78,13 @@ function xhr(method, url, body, ok, loi) {
   r.ontimeout = function () { loi('Mạng chậm, thử lại'); };
   r.send(body || null);
 }
-var MOC = 0, LAN = 0, DH = null;
+function hien(lop, tieuDe, noiDung) {
+  $('tt').className = lop;
+  $('tt').innerHTML = '<b>' + tieuDe + '</b>' + (noiDung || '') + CHAM;
+}
+var MOC = 0, LAN = 0, DH = null, SCAN0 = 0, CHO = null;
+var HAN_SCAN = 12 * 60 * 1000;
+function khoaScan(dang) { $('nutscan').disabled = dang; $('nutscan').innerHTML = dang ? '<span>⏳</span>Đang scan…' : '<span>📠</span>SCAN'; }
 function dem(ts) {
   if (DH) clearInterval(DH);
   function chay() {
@@ -80,33 +96,68 @@ function dem(ts) {
   }
   chay(); DH = setInterval(chay, 1000);
 }
+function sau(ms) { if (CHO) clearTimeout(CHO); CHO = setTimeout(doc, ms); }
 function doc() {
+  CHO = null;
   xhr('GET', GOC + KENH + '-tl/json?poll=1&since=' + MOC, null, function (t) {
     var dong = t.split('\n'), tin = [], i, m;
     for (i = 0; i < dong.length; i++) { if (!dong[i]) continue; try { m = JSON.parse(dong[i]); if (m.event === 'message') tin.push(m.message); } catch (e) {} }
     if (!tin.length) {
-      if (++LAN < 4) { setTimeout(doc, 2500); return; }
-      $('tt').className='tat'; $('tt').innerHTML = '<b>Máy không trả lời</b>Máy đã TẮT hoặc mất mạng.<div id="ls"></div>';
+      if (++LAN < 4) { sau(2500); return; }
+      khoaScan(false);
+      hien('tat', 'Máy không trả lời', 'Máy đã TẮT hoặc mất mạng.');
       return;
     }
-    var goc = tin[tin.length - 1], k = /\[ts=(\d+)\]/.exec(goc);
+    var goc = tin[tin.length - 1];
+    var than = goc.replace(/^\d\d:\d\d\s+/, '');
+    // --- scan ---
+    if (/^XONG SCAN/.test(than)) {
+      SCAN0 = 0; khoaScan(false);
+      var x = /XONG SCAN: (\S+) trang - (\S+)/.exec(than);
+      hien('bat', '✅ Đã scan xong', x ? (x[1] === '?' ? '' : '<div style="font-size:30px;font-weight:700;color:#1a7f37">' + x[1] + ' trang</div>') + '<div id="ls">E:\\Scan\\' + x[2] + '</div>' : than);
+      return;
+    }
+    if (/^LỖI SCAN/.test(than)) {
+      SCAN0 = 0; khoaScan(false);
+      hien('loi', '⚠️ Scan bị lỗi', '<div style="font-size:19px;margin-top:4px">' + than.replace(/^LỖI SCAN:\s*/, '') + '</div>');
+      return;
+    }
+    if (/^SCAN BẬN/.test(than)) {
+      if (!SCAN0) khoaScan(false);
+      hien('ban', 'Máy scan đang bận', than.replace(/^SCAN BẬN:\s*/, ''));
+      if (SCAN0) sau(3000);
+      return;
+    }
+    if (/^ĐANG SCAN/.test(than) || / - DANG SCAN$/.test(than)) {
+      if (!SCAN0) SCAN0 = Date.now();
+      khoaScan(true);
+      var giay = Math.round((Date.now() - SCAN0) / 1000);
+      hien('scan', '📠 Đang scan…', 'Đã ' + giay + ' giây. Chờ máy báo kết quả.');
+      if (Date.now() - SCAN0 < HAN_SCAN) sau(3000);
+      else { SCAN0 = 0; khoaScan(false); hien('ban', 'Chưa thấy kết quả scan', 'Chạm để hỏi lại máy.'); }
+      return;
+    }
+    // --- trang thai thuong ---
+    SCAN0 = 0; khoaScan(false);
+    var k = /\[ts=(\d+)\]/.exec(goc);
     var cuoi = dich(goc.replace(/\s*\[ts=\d+\]/, ''));
-    $('tt').className = k ? 'hen' : 'bat';
-    $('tt').innerHTML = '<b>Máy đang BẬT</b>' + cuoi + (k ? '<div id="dh"></div>' : '') + '<div id="ls"></div>';
+    hien(k ? 'hen' : 'bat', 'Máy đang BẬT', cuoi + (k ? '<div id="dh"></div>' : ''));
     if (k) dem(parseInt(k[1], 10)); else if (DH) clearInterval(DH);
-  }, function (e) { $('loi').innerHTML = e; });
+  }, function (e) { $('loi').innerHTML = e; if (SCAN0) sau(5000); });
 }
 function batDau() { MOC = Math.floor(Date.now() / 1000) - 3; LAN = 0; }
 function hoi() {
   batDau(); $('loi').innerHTML = '';
-  $('tt').className=''; $('tt').innerHTML = '<b>Đang hỏi máy…</b><div id="ls"></div>';
-  xhr('POST', GOC + KENH, 'trangthai', function () { setTimeout(doc, 2500); }, function (e) { $('loi').innerHTML = e; });
+  hien('', 'Đang hỏi máy…');
+  xhr('POST', GOC + KENH, 'trangthai', function () { sau(2500); }, function (e) { $('loi').innerHTML = e; });
 }
 function gui(lenh, hoiLai) {
   if (hoiLai && !confirm(hoiLai)) return;
   batDau(); $('loi').innerHTML = '';
-  $('tt').className=''; $('tt').innerHTML = '<b>Đang gửi lệnh…</b><div id="ls"></div>';
-  xhr('POST', GOC + KENH, lenh, function () { setTimeout(doc, 2500); }, function (e) { $('loi').innerHTML = e; });
+  if (lenh === 'scan') { SCAN0 = 0; khoaScan(true); }
+  hien('', lenh === 'scan' ? 'Đang gửi lệnh SCAN…' : 'Đang gửi lệnh…');
+  xhr('POST', GOC + KENH, lenh, function () { sau(lenh === 'scan' ? 1500 : 2500); },
+      function (e) { $('loi').innerHTML = e; khoaScan(false); });
 }
 if (!KENH) { $('tt').className='tat'; $('tt').innerHTML = '<b>Thiếu mã kênh</b>Hãy mở bằng đúng đường link đã được gửi.'; }
 else hoi();
