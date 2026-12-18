@@ -35,6 +35,8 @@
   .cam { background: #f79009; color: #fff; } .vang { background: #fde68a; color: #78350f; } .toi { background: #1f2937; color: #fff; }
   .tim { background: #4338ca; color: #fff; } .xanhnhat { background: #e7f6ec; color: #1a7f37; } .trang { background: #fff; color: #2563eb; }
   #ls { font-size: 13px; color: #666; }
+  #duphong { display: block; text-align: center; font-size: 13px; color: #6b7280; margin-top: 14px; }
+  #duphong a { color: #2563eb; }
 </style>
 </head>
 <body>
@@ -53,9 +55,15 @@
   <button id="nut60" class="n" onclick="gui('tat60','Hẹn TẮT MÁY sau 1 giờ?')"></button>
   <button id="nuttat" class="n rong do" onclick="gui('tat','TẮT MÁY sau 1 phút?\n(File chưa lưu sẽ mất)')"></button>
 </div>
+<div id="duphong"></div>
 <script>
-var KENH = (location.hash || '').replace('#', '');
+// L2 (18/12/2026): kenh lenh chinh = Cloudflare (may-tk.pokemongovapcity.workers.dev); ntfy.sh = du phong.
+// Link: #<kenh ntfy>&cf=<kenh cloudflare>
+var THAM = (location.hash || '').replace('#', '').split('&');
+var KENH = THAM[0], CF = '';
+for (var j = 1; j < THAM.length; j++) if (THAM[j].indexOf('cf=') === 0) CF = THAM[j].slice(3);
 var GOC = 'https://ntfy.sh/';
+var CF_GOC = 'https://may-tk.pokemongovapcity.workers.dev';
 var CO_SCAN = /^tk-/.test(KENH);           // chi may thu ky co may scan
 var CHAM = '<span id="cham">Chạm vào ô này để cập nhật</span>';
 function $(id) { return document.getElementById(id); }
@@ -146,9 +154,18 @@ function nhanTT(g) {
 function xhr(method, url, body, ok, loi) {
   var r = new XMLHttpRequest();
   r.open(method, url, true); r.timeout = 10000;
-  r.onload = function () { if (r.status >= 200 && r.status < 300) ok(r.responseText); else loi('Lỗi ' + r.status); };
-  r.onerror = function () { loi('Không kết nối được mạng'); };
-  r.ontimeout = function () { loi('Mạng chậm, thử lại'); };
+  var tram = CF && url.indexOf(CF_GOC) === 0 ? 'trạm Cloudflare' : 'ntfy.sh';
+  r.onload = function () {
+    if (r.status >= 200 && r.status < 300) { ok(r.responseText); return; }
+    var ma = '';
+    try { ma = JSON.parse(r.responseText).loi || ''; } catch (e) {}
+    if (ma === 'sai_ma_kenh' || r.status === 403) loi('Sai mã kênh (lỗi 403 từ ' + tram + ') — mở lại bằng đúng link mới');
+    else if (r.status >= 500) loi('Trạm ' + tram + ' đang lỗi (mã ' + r.status + (ma ? ', ' + ma : '') + ') — thử lại sau ít phút hoặc dùng dự phòng bên dưới');
+    else if (r.status === 429) loi('Gửi quá nhiều (lỗi 429 từ ' + tram + ') — chờ 1 phút');
+    else loi('Lỗi ' + r.status + ' từ ' + tram + (ma ? ' (' + ma + ')' : ''));
+  };
+  r.onerror = function () { loi('Không gửi được tới ' + tram + ' — kiểm tra điện thoại có mạng (Wi-Fi/4G) không'); };
+  r.ontimeout = function () { loi('Mạng chậm, ' + tram + ' không trả lời sau 10 giây — thử lại'); };
   r.send(body || null);
 }
 function hien(lop, tieuDe, noiDung) { $('tt').className = lop; $('tt').innerHTML = '<b>' + tieuDe + '</b>' + (noiDung || '') + CHAM; }
@@ -168,12 +185,17 @@ function dem(ts) {
 function sau(ms) { if (CHO) clearTimeout(CHO); CHO = setTimeout(doc, ms); }
 function doc() {
   CHO = null;
-  xhr('GET', GOC + KENH + '-tl/json?poll=1&since=' + MOC, null, function (t) {
-    var dong = t.split('\n'), tin = [], i, m;
-    for (i = 0; i < dong.length; i++) { if (!dong[i]) continue; try { m = JSON.parse(dong[i]); if (m.event === 'message') tin.push(m.message); } catch (e) {} }
+  var url = CF ? CF_GOC + '/tl?c=' + CF + '&since=' + MOC : GOC + KENH + '-tl/json?poll=1&since=' + MOC;
+  xhr('GET', url, null, function (t) {
+    var tin = [], i, m;
+    if (CF) { try { m = JSON.parse(t); for (i = 0; i < m.tin.length; i++) tin.push(m.tin[i].noidung); } catch (e) {} }
+    else {
+      var dong = t.split('\n');
+      for (i = 0; i < dong.length; i++) { if (!dong[i]) continue; try { m = JSON.parse(dong[i]); if (m.event === 'message') tin.push(m.message); } catch (e) {} }
+    }
     if (!tin.length) {
-      if (++LAN < 4) { sau(2500); return; }
-      khoaScan(false); hien('tat', 'Máy không trả lời', 'Máy đã TẮT hoặc mất mạng.'); return;
+      if (++LAN < (CF ? 8 : 4)) { sau(CF ? 2000 : 2500); return; }
+      khoaScan(false); hien('tat', 'Máy không trả lời', 'Lệnh đã tới trạm nhưng máy chưa nhận sau ~16 giây: máy đã TẮT, đang khởi động, hoặc mất mạng.'); return;
     }
     var goc = tin[tin.length - 1], than = goc.replace(/^\d\d:\d\d\s+/, '');
     hocTT(goc);
@@ -204,22 +226,32 @@ function doc() {
     if (k) dem(parseInt(k[1], 10)); else if (DH) clearInterval(DH);
   }, function (e) { $('loi').innerHTML = e; if (SCAN0) sau(5000); });
 }
-function batDau() { MOC = Math.floor(Date.now() / 1000) - 3; LAN = 0; }
+function batDau() { MOC = CF ? 0 : Math.floor(Date.now() / 1000) - 3; LAN = 0; }
+// gui lenh: Cloudflare tra ve id lenh -> doc tra loi co id lon hon
+function guiLenh(lenh, ok, loi) {
+  if (!CF) { xhr('POST', GOC + KENH, lenh, ok, loi); return; }
+  xhr('POST', CF_GOC + '/lenh?c=' + CF, lenh, function (t) {
+    try { MOC = JSON.parse(t).id || 0; } catch (e) {}
+    ok();
+  }, loi);
+}
 function hoi() {
   batDau(); $('loi').innerHTML = ''; hien('', 'Đang hỏi máy…');
-  xhr('POST', GOC + KENH, 'trangthai', function () { sau(2500); }, function (e) { $('loi').innerHTML = e; });
+  guiLenh('trangthai', function () { sau(CF ? 1500 : 2500); }, function (e) { $('loi').innerHTML = e; hien('loi', 'Chưa gửi được', ''); });
 }
 function gui(lenh, hoiLai) {
   if (hoiLai && !confirm(hoiLai)) return;
   batDau(); $('loi').innerHTML = '';
   if (lenh === 'scan') { SCAN0 = 0; khoaScan(true); }
   hien('', lenh === 'scan' ? 'Đang gửi lệnh SCAN…' : 'Đang gửi lệnh…');
-  xhr('POST', GOC + KENH, lenh, function () { sau(lenh === 'scan' ? 1500 : 2500); },
-      function (e) { $('loi').innerHTML = e; khoaScan(false); });
+  guiLenh(lenh, function () { sau(CF ? 1500 : (lenh === 'scan' ? 1500 : 2500)); },
+      function (e) { $('loi').innerHTML = e; khoaScan(false); hien('loi', 'Chưa gửi được lệnh', ''); });
 }
 if (!CO_SCAN) { $('nutscan').style.display = 'none'; }
 if (/^tp-/.test(KENH)) { $('tieude').innerHTML = '⚖️ Máy thẩm phán'; document.title = 'Máy TP'; }
 khoaScan(false); veNut();
+if (KENH) $('duphong').innerHTML = (CF ? 'Dự phòng khi trạm Cloudflare hỏng: ' : 'Link cũ (chưa có kênh Cloudflare) — ') +
+  '<a href="https://ntfy.sh/' + KENH + '" target="_blank">gõ lệnh trên ntfy.sh</a>';
 if (!KENH) { $('tt').className = 'tat'; $('tt').innerHTML = '<b>Thiếu mã kênh</b>Hãy mở bằng đúng đường link đã được gửi.'; }
 else hoi();
 </script>
