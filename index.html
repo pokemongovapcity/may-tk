@@ -37,10 +37,16 @@
   #ls { font-size: 13px; color: #666; }
   #duphong { display: block; text-align: center; font-size: 13px; color: #6b7280; margin-top: 14px; }
   #duphong a { color: #2563eb; }
+  .tab { display: flex; background: #dfe3ea; border-radius: 14px; padding: 4px; margin: 0 0 12px; }
+  .tab button { flex: 1; height: 40px; border: 0; border-radius: 11px; background: transparent; font-size: 16px; font-weight: 600; color: #4b5563; -webkit-appearance: none; }
+  .tab button.chon { background: #fff; color: #1d4ed8; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
 </style>
 </head>
 <body>
 <h1 id="tieude">🖥 Máy thư ký</h1>
+<div class="tab" id="tab" style="display:none"><button id="tabMay" class="chon">Máy</button><button id="tabTool">Tool</button></div>
+<div id="trangTool" style="display:none"></div>
+<div id="trangMay">
 <button id="tt" onclick="hoi()"><b>Đang kiểm tra…</b></button>
 <div id="loi"></div>
 <div class="luoi">
@@ -54,6 +60,7 @@
   <button id="nut30" class="n" onclick="gui('tat30','Hẹn TẮT MÁY sau 30 phút?')"></button>
   <button id="nut60" class="n" onclick="gui('tat60','Hẹn TẮT MÁY sau 1 giờ?')"></button>
   <button id="nuttat" class="n rong do" onclick="gui('tat','TẮT MÁY sau 1 phút?\n(File chưa lưu sẽ mất)')"></button>
+</div>
 </div>
 <div id="duphong"></div>
 <script>
@@ -130,7 +137,7 @@ function khoaScan(dang) {
 }
 // ---- dich tin may gui ve ----
 function dich(s) {
-  return s.replace(/ \| (MAN|O) (KHOA|MO)| \| MH (TAT|BAT)| - DANG SCAN/g, '')
+  return s.replace(/ \| (MAN|O) (KHOA|MO)| \| MH (TAT|BAT)| \| CLAUDE (CON \d+|HET HAN)| - DANG SCAN/g, '')
     .replace('MAY TK VUA BAT', 'Máy vừa bật').replace('MAY TP VUA BAT', 'Máy vừa bật')
     .replace(/MAY T[KP] DANG BAT - khong co hen tat/, 'Không hẹn tắt')
     .replace(/MAY T[KP] DANG BAT - hen tat may luc/, 'Hẹn TẮT lúc')
@@ -149,6 +156,8 @@ function nhanTT(g) {
   if (/\| MAN KHOA/.test(g)) n += '<span class="nhan k">Máy khóa</span>'; if (/\| MAN MO/.test(g)) n += '<span class="nhan m">Máy mở</span>';
   if (/\| O KHOA/.test(g)) n += '<span class="nhan k">Thư mục khóa</span>'; if (/\| O MO/.test(g)) n += '<span class="nhan m">Thư mục mở</span>';
   if (/\| MH BAT/.test(g)) n += '<span class="nhan v">Màn hình sáng</span>'; if (/\| MH TAT/.test(g)) n += '<span class="nhan t">Màn hình tắt</span>';
+  var cl = /\| CLAUDE (?:CON (\d+)|HET HAN)/.exec(g);      // L3: sap het han dang nhap Claude
+  if (cl) n += '<span class="nhan k">' + (cl[1] ? 'Claude còn ' + cl[1] + ' ngày phải đăng nhập lại' : 'Claude đã hết đăng nhập') + '</span>';
   return n ? '<div>' + n + '</div>' : '';
 }
 function xhr(method, url, body, ok, loi) {
@@ -193,6 +202,7 @@ function doc() {
       var dong = t.split('\n');
       for (i = 0; i < dong.length; i++) { if (!dong[i]) continue; try { m = JSON.parse(dong[i]); if (m.event === 'message') tin.push(m.message); } catch (e) {} }
     }
+    tin = tin.filter(function (x) { return !/^(\d\d:\d\d\s+)?TOOL /.test(x); });   // tin cua tab Tool: tool.js lo
     if (!tin.length) {
       if (++LAN < (CF ? 8 : 4)) { sau(CF ? 2000 : 2500); return; }
       khoaScan(false); hien('tat', 'Máy không trả lời', 'Lệnh đã tới trạm nhưng máy chưa nhận sau ~16 giây: máy đã TẮT, đang khởi động, hoặc mất mạng.'); return;
@@ -255,5 +265,7 @@ if (KENH) $('duphong').innerHTML = (CF ? 'Dự phòng khi trạm Cloudflare hỏ
 if (!KENH) { $('tt').className = 'tat'; $('tt').innerHTML = '<b>Thiếu mã kênh</b>Hãy mở bằng đúng đường link đã được gửi.'; }
 else hoi();
 </script>
+<!-- L3 (23/12/2026): tab Tool o tep rieng; tep nay hong thi trang May van chay nhu cu -->
+<script src="tool.js?v=3"></script>
 </body>
 </html>
