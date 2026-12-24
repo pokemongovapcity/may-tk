@@ -1,4 +1,4 @@
-// Tab Tool cua trang May TK (L3, 23/12/2026). Dung chung $, xhr, KENH, CF, GOC, CF_GOC cua index.html.
+// Tab Tool cua trang May TK (L4, 24/12/2026). Dung chung $, xhr, KENH, CF, GOC, CF_GOC cua index.html.
 // Chi gui cac lenh "tool ..." co san; may tra "TOOL CHO|OK|LOI|TT: ... [tt tong_dat=1 ... claude=1]".
 (function () {
   if (!/^tk-/.test(KENH)) return;                  // chi may thu ky co cac tool nay
@@ -11,7 +11,7 @@
     ['zalo_inbox', 'ZaloInbox', [['doc_ngay', 'Đọc ngay'], ['xem', 'Kết quả đọc']]],
     ['lich', 'Lịch chung', [['xem', 'Xem tình trạng']]]
   ];
-  var TT = {}, BAN = false, MOC = 0, HAN = 0, LUOT = 0, DA_HOI = false, GOI = null, CU = [], CHAC = '', CHON = '', CUCHON = 0;
+  var TT = {}, BAN = false, MOC = 0, HAN = 0, LUOT = 0, DA_HOI = false, GOI = null, CU = [], CHAC = '', CHON = '', CUCHON = 0, HOI = null;
   function iso(lui) { var d = new Date(Date.now() - lui * 864e5 + 7 * 36e5); return d.toISOString().slice(0, 10); }   // gio Viet Nam
   var TU = iso(7), DEN = iso(0);
   function ten(ma) { for (var i = 0; i < DS.length; i++) if (DS[i][0] === ma) return DS[i][1]; return ma; }
@@ -29,7 +29,7 @@
     '.b{width:100%;height:210px;background:#dbe4fb;border-radius:16px;padding:9px 10px 0;display:flex;flex-wrap:wrap;justify-content:space-between;align-content:flex-start;overflow-y:auto}.b h3{width:100%;margin:0 2px 8px;font-size:15px}.b .g{width:100%;text-align:center;color:#4b5563;font-size:14px;margin-top:80px}' +
     '#dsTool .b button{width:48.8%;min-height:46px;margin-bottom:9px;border-radius:12px;background:#fff;color:#3730a3;font-size:14px;padding:4px 6px}#dsTool .b button small{display:block;font-size:11px;font-weight:500;opacity:.8}' +
     '#dsTool .b button.mo{background:#2563eb;color:#fff}#dsTool .b button.dg{background:#fee4e2;color:#b42318}#dsTool .b button.r{width:100%}#dsTool .b button.chac{background:#d92d20;color:#fff}' +
-    '.ng{width:100%;display:flex;align-items:center;margin-bottom:9px;font-size:14px}.ng input{flex:1;min-width:0;height:42px;margin:0 6px;border:0;border-radius:10px;padding:0 6px;font-size:16px;background:#fff;color:#1c1c1e;-webkit-appearance:none}.ng input:last-child{margin-right:0}' +
+    '.ng{width:100%;display:flex;align-items:center;margin-bottom:9px;font-size:14px}.ng label{position:relative;flex:1;height:42px;line-height:42px;margin:0 6px;border-radius:10px;background:#fff;color:#1c1c1e;font-size:15px;text-align:center;overflow:hidden}.ng label:last-child{margin-right:0}.ng input{position:absolute;left:0;top:0;width:100%;height:100%;margin:0;border:0;opacity:0;font-size:16px}' +
     '.b select{width:48.8%;height:46px;margin-bottom:9px;border:0;border-radius:12px;background:#fff;font-size:16px;padding:0 6px;color:#1c1c1e}.p{width:100%;font-size:14px;margin:0 2px 9px;line-height:1.4}';
   document.head.appendChild(css);
   function chu(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
@@ -58,7 +58,7 @@
   function bang(t, k) {
     var m = TT[t[0]], h = '', n = [];
     if (t[0] === 'zalo_inbox') {
-      h += '<div class="ng">Từ<input type="date" id="zTu" value="' + TU + '">đến<input type="date" id="zDen" value="' + DEN + '"></div>';
+      h += '<div class="ng">Từ<label><span>' + nd(TU) + '</span><input type="date" id="zTu" value="' + TU + '"></label>đến<label><span>' + nd(DEN) + '</span><input type="date" id="zDen" value="' + DEN + '"></label></div>';
       n.push('<button data-k="1"' + k + '>Đọc khoảng ngày này</button>');
     }
     t[2].forEach(function (v) { n.push('<button data-l="tool viec ' + t[0] + ' ' + v[0] + '"' + k + '>' + v[1] + '</button>'); });
@@ -90,9 +90,17 @@
       if (CHON === t[0]) t0 = t;
       h += '<button class="t' + lop + (CHON === t[0] ? ' x' : '') + '" data-o="' + t[0] + '">' + t[1] + '<small>' + (t[0] === 'cap_nhat' ? '' : '<i></i>') + phu + '</small></button>';
     });
-    h += '<div class="b">' + (!t0 ? '<div class="g">Chạm một ô để hiện nút</div>' : '<h3>' + t0[1] + '</h3>' + (t0[0] === 'claude' ? bangClaude(k) : t0[0] === 'cap_nhat' ? bangCN(k) : bang(t0, k))) + '</div>';
+    h += '<div class="b">' + (HOI ? bangHoi('') : !t0 ? '<div class="g">Chạm một ô để hiện nút</div>' : '<h3>' + t0[1] + '</h3>' + (t0[0] === 'claude' ? bangClaude(k) : t0[0] === 'cap_nhat' ? bangCN(k) : bang(t0, k))) + '</div>';
     $('dsTool').innerHTML = h;
   }
+  function nd(s) { return s.slice(8) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4); }
+  function bangHoi(k) {                             // tool dang hoi: nut tra loi + dem nguoc, thay cho khung nut
+    var md = HOI.nut.filter(function (n) { return n[0] === HOI.md; })[0], con = Math.max(0, Math.ceil((HOI.het - Date.now()) / 1000));
+    return '<h3>' + chu(HOI.ten) + ' đang hỏi</h3><p class="p">' + chu(HOI.chu) + '</p>' +
+      HOI.nut.map(function (n, i) { return '<button class="' + (n[0] === HOI.md ? 'mo' : '') + (HOI.nut.length % 2 && !i ? ' r' : '') + '" data-l="tool traloi ' + HOI.so + ' ' + n[0] + '"' + k + '>' + chu(n[1]) + '</button>'; }).join('') +
+      '<p class="p">Tự chọn <b>' + chu(md ? md[1] : '') + '</b> sau <b id="dem">' + con + '</b> giây.</p>';
+  }
+  setInterval(function () { if (HOI && $('dem')) $('dem').textContent = Math.max(0, Math.ceil((HOI.het - Date.now()) / 1000)); }, 500);
   function xong(lop, dau, than) { BAN = false; hien(lop, dau, than); ve(); }
 
   function hoc(s) {                                 // -> phan chu, da bo [tt ...]
@@ -107,16 +115,26 @@
     var url = CF ? CF_GOC + '/tl?c=' + CF + '&since=' + MOC : GOC + KENH + '-tl/json?poll=1&since=' + MOC;
     xhr('GET', url, null, function (t) {
       if (luot !== LUOT) return;
-      var tin = [], cho = '', kq = '';
+      var tin = [], cho = '', kq = '', hoiTin = '';
       try {
         if (CF) tin = JSON.parse(t).tin.map(function (m) { return m.noidung; });
         else t.split('\n').forEach(function (d) { if (d) { var m = JSON.parse(d); if (m.event === 'message') tin.push(m.message); } });
       } catch (e) {}
       tin.forEach(function (s) {
         s = s.replace(/^\d\d:\d\d\s+/, '');
-        if (/^TOOL CHO: /.test(s)) cho = s.slice(10); else if (/^TOOL (OK|LOI|TT)/.test(s)) kq = s;
+        if (/^TOOL CHO: /.test(s)) cho = s.slice(10); else if (/^TOOL HOI: /.test(s)) hoiTin = s; else if (/^TOOL (OK|LOI|TT)/.test(s)) { kq = s; hoiTin = ''; }
       });
+      if (hoiTin && !kq) {                          // hoi: hien nut, van nghe tiep de nhan ket qua tu bam khi het gio
+        var q = null; try { q = JSON.parse(hoc(hoiTin).slice(10)); } catch (e) {}
+        if (q && (!HOI || HOI.so !== q.so) && doc.daHoi !== q.so) {
+          doc.daHoi = q.so; HOI = q; HOI.het = Date.now() + q.giay * 1000; HAN = Date.now() + 200000;
+          hien('cho', q.ten + ' đang hỏi', 'Chọn ở khung dưới'); ve();
+        }
+        if (Date.now() < HAN) { setTimeout(function () { doc(luot); }, 2000); return; }
+        HOI = null; xong('loi', 'Chưa thấy kết quả', 'Chạm để hỏi lại máy.'); return;
+      }
       if (kq) {
+        HOI = null;
         var c = hoc(kq);
         if (/^TOOL TT/.test(c)) {
           var n = DS.filter(function (x) { return TT[x[0]]; }).length;
@@ -131,13 +149,13 @@
       else xong('loi', 'Máy không trả lời', 'Máy đã tắt, mất mạng, hoặc chưa cài bản có tab Tool.');
     }, function (e) {
       if (luot !== LUOT) return;
-      if (Date.now() < HAN) setTimeout(function () { doc(luot); }, 4000); else xong('loi', 'Chưa đọc được', e);
+      if (Date.now() < HAN) setTimeout(function () { doc(luot); }, 4000); else { HOI = null; xong('loi', 'Chưa đọc được', e); }
     });
   }
   function gui(lenh) {
-    if (BAN) return;
+    if (BAN && !HOI) return;
     CHAC = ''; if (/^tool (capnhat|quaylai)/.test(lenh)) GOI = null;      // xong phai xem lai danh sach
-    BAN = true; LUOT++; doc.daCho = false; HAN = Date.now() + 20000;
+    HOI = null; BAN = true; LUOT++; doc.daCho = false; doc.daHoi = 0; HAN = Date.now() + 20000;
     var luot = LUOT;
     MOC = CF ? 0 : Math.floor(Date.now() / 1000) - 3;
     hien('cho', lenh === 'tool' ? 'Đang hỏi máy…' : 'Đang gửi lệnh…'); ve();
@@ -175,7 +193,7 @@
     var hoi = b.getAttribute('data-h');
     if (!hoi || confirm(hoi)) gui(b.getAttribute('data-l'));
   };
-  $('trangTool').addEventListener('change', function (e) { if (e.target.id === 'zTu') TU = e.target.value; if (e.target.id === 'zDen') DEN = e.target.value; if (e.target.id === 'cuChon') { CUCHON = +e.target.value; CHAC = ''; ve(); } });
+  $('trangTool').addEventListener('change', function (e) { var i = e.target.id; if ((i === 'zTu' || i === 'zDen') && e.target.value) { if (i === 'zTu') TU = e.target.value; else DEN = e.target.value; e.target.parentNode.firstChild.textContent = nd(e.target.value); } if (e.target.id === 'cuChon') { CUCHON = +e.target.value; CHAC = ''; ve(); } });
   $('tabMay').onclick = function () { chon(false); }; $('tabTool').onclick = function () { chon(true); };
   hien('', 'Chưa hỏi máy'); ve(); $('tab').style.display = ''; $('tieude').style.display = 'none'; $('tabMay').innerHTML = 'Máy thư ký'; document.body.style.paddingBottom = '12px';
 })();
