@@ -57,7 +57,7 @@ svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .k .mo{display:grid;grid-template-columns:50px minmax(0,1fr) 20px;gap:6px;align-items:center;height:40px;padding-right:11px;font-size:15px}.k .mo b{font-weight:600}.k svg{font-size:22px}.k .mo svg{font-size:18px}
 /* Tháng */
 .gr{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;font-size:12px;color:#5E5E5E;flex:none}
-.gr button{height:35px;border-radius:9px;font-size:15px;line-height:21px;padding-top:3px;color:#2C2C2C;text-align:center;display:block}.gr i{margin:0 auto}.gr .nay{box-shadow:inset 0 0 0 1.5px #085041}.gr .on{background:#085041;color:#fff;font-weight:600}
+.gr button{height:35px;border-radius:9px;font-size:15px;line-height:21px;padding-top:3px;color:#2C2C2C;text-align:center;display:block}.gr i{margin:0 auto}.st i,.gr i{width:8px;height:8px}.gr .nay{box-shadow:inset 0 0 0 1.5px #085041}.gr .on{background:#085041;color:#fff;font-weight:600}
 .hg{display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:600;padding:4px 0 0;flex:none;min-height:32px}.hg button{color:#0F6E56;min-height:32px;padding-left:16px}
 .l{display:grid;grid-template-columns:52px minmax(0,1fr);height:25px;align-items:center;font-size:15px;flex:none;width:100%}.l b{font-weight:600;color:#0F6E56}.l.g,.l.g b{color:#A32D2D}.l.t,.l.t b{color:#854F0B}.l.xg,.l.xg b{color:#6E6E6E}.l.xg .ten{text-decoration:line-through}
 /* Năm */
@@ -547,6 +547,9 @@ const canChi = (y) => ["Giáp", "Ất", "Bính", "Đinh", "Mậu", "Kỷ", "Canh
     }
     if (!l.length) el2("div", "trong", p, n.length ? "Không có việc chính" : "Ngày này trống");
     thanhVat2(p, n);
+  }, cham2 = function(b, a, on) {
+    const k = a.some((c) => c.loai == "G" || c.vs.some((v) => /GẤP/.test(v.goc))) ? 0 : chinh(a).length ? 1 : a.length ? 2 : 3;
+    el2("i", "", b).style.background = (on ? ["#F2A48F", "#FFC93C", "#A9D4F7", "transparent"] : ["#A8452F", "#F2A900", "#7DB9EA", "transparent"])[k];
   }, veTuan2 = function(p) {
     const a = chon - thu(chon), s = el2("div", "st", p);
     for (let i = a; i < a + 7; i++) {
@@ -559,7 +562,7 @@ const canChi = (y) => ["Giáp", "Ất", "Bính", "Đinh", "Mậu", "Kỷ", "Canh
       if (i != chon && i >= nay) b.style.background = l2.length > 6 ? "#9FE1CB" : l2.length ? "#E1F5EE" : "transparent";
       b.setAttribute("aria-label", THU[i - a] + " " + nt(i));
       b.setAttribute("aria-pressed", i == chon);
-      el2("i", "", b).style.background = i >= nay && l2.some((c) => c.loai == "G") ? i == chon ? "#F09595" : "#E24B4A" : "transparent";
+      cham2(b, cua(i), i == chon);
     }
     const t = cua(chon), l = xep(chinh(t)), cu = chon < nay;
     l.forEach((c) => {
@@ -584,7 +587,7 @@ const canChi = (y) => ["Giáp", "Ất", "Bính", "Đinh", "Mậu", "Kỷ", "Canh
       if (i != chon && l2.length) b.style.background = l2.length > 6 ? "#9FE1CB" : "#E1F5EE";
       b.setAttribute("aria-label", THU[thu(i)] + " " + nt(i) + (l2.length ? ", có việc" : ""));
       b.setAttribute("aria-pressed", i == chon);
-      if (l2.some((c) => c.loai == "G")) el2("i", "", b).style.background = i == chon ? "#F09595" : "#E24B4A";
+      cham2(b, cua(i), i == chon);
     }
     const t = cua(chon), l = xep(chinh(t)), h = el2("div", "hg", p);
     el2("span", "", h, THU[thu(chon)] + ", " + nt(chon));
