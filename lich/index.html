@@ -46,8 +46,9 @@ svg.i{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .tg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:8px}
 .c{border-radius:14px}.c .mo{height:68px;padding:0 12px;display:flex;flex-direction:column;justify-content:center;line-height:1.22}
 .c .g{font-size:19px;font-weight:600;line-height:1.15}.c .ten{font-size:15px;font-weight:600}.c .nh{font-size:13px;display:block}.c .nh svg{font-size:15px;vertical-align:-2px;margin-right:4px}
-.er>*+*{margin-left:10px}.er{display:flex;align-items:center;height:40px;margin-top:auto;padding:0 14px;border-radius:14px;background:#EFEFEF;font-size:15px;flex:none;width:100%}.er svg{font-size:20px}
-.vat{border-bottom:1px solid #E3E3E3}.vat .mo{display:block;min-height:58px;padding:8px 48px 8px 2px;line-height:1.3}.vat .ten{display:block;font-weight:600}.vat small{display:block;font-size:14px;color:#5E5E5E}.vat .v{top:7px;color:#0F6E56}.vat.ok{background:none}
+.vv{flex:none;background:#FDEAF1;color:#97305C;border-radius:14px;padding:8px 4px 2px;margin-bottom:8px}.vh{display:flex;align-items:center;font-size:15px;font-weight:600;padding:0 10px 4px;line-height:20px}.vh svg{font-size:19px;margin-right:7px}
+.vr{border-top:1px solid #F6CFDD;margin:0 6px}.vr .v{position:static;width:34px;height:38px;font-size:22px}.vr .mo{display:flex;align-items:center;height:38px;padding:0 6px;font-size:15px}.vr .mo .o{width:100%}.vr.ok{background:none}
+.vv.cu2{background:#F3F3F3;color:#666}.cu2 .vr{border-color:#E0E0E0}
 /* Tuần */
 .st{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;flex:none;margin-bottom:9px}
 .st button{height:58px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;line-height:1.2;color:#085041}
@@ -501,31 +502,17 @@ const canChi = (y) => ["Giáp", "Ất", "Bính", "Đinh", "Mậu", "Kỷ", "Canh
     }
   }, thanhVat2 = function(p, a) {
     if (!a.length) return;
-    const b = nut2("er", p, () => {
-      vat = true;
-      man = 0;
-      di2();
+    const h = el2("div", "vv" + (chon < nay ? " cu2" : ""), p), t = el2("div", "vh", h);
+    ic2("checklist", t);
+    t.append("Việc vặt");
+    a.forEach((c) => {
+      const d = el2("div", "hop vr" + (xong(c) ? " ok" : ""), h);
+      oTich2(c, d);
+      const b = nut2("mo", d, () => moCT(c));
+      el2("span", "ten o", b, c.nhan + " · " + c.ten);
     });
-    ic2("checklist", b);
-    el2("span", "", b, a.every(xong) ? "Việc vặt đã xong" : "Việc vặt");
   }, veNgay2 = function(p) {
     const a = cua(chon), n = nho(a), l = chinh(a), cu = chon < nay;
-    if (vat && n.length) {
-      n.forEach((c) => {
-        const r = el2("div", "hop vat" + (xong(c) ? " ok" : ""), p), b2 = nut2("mo", r, () => moCT(c));
-        el2("span", "ten", b2, c.nhan);
-        el2("small", "", b2, (c.p == null ? "" : gio(c.p) + " · ") + c.ten);
-        oTich2(c, r);
-      });
-      const b = nut2("er", p, () => {
-        vat = false;
-        ve2();
-      });
-      ic2("chevron-left", b);
-      el2("span", "", b, "Quay lại việc chính");
-      return;
-    }
-    vat = false;
     l.filter((c) => c.loai == "G").forEach((c) => {
       const d = el2("div", "hop dl " + (xong(c) ? "ok" : cu ? "old" : "G"), p), b = nut2("mo", d, () => moCT(c));
       ic2("alarm", b);
@@ -545,7 +532,7 @@ const canChi = (y) => ["Giáp", "Ất", "Bính", "Đinh", "Mậu", "Kỷ", "Canh
         oTich2(c, d);
       });
     }
-    if (!l.length) el2("div", "trong", p, n.length ? "Không có việc chính" : "Ngày này trống");
+    if (!l.length && !n.length) el2("div", "trong", p, "Ngày này trống");
     thanhVat2(p, n);
   }, cham2 = function(b, a, on) {
     const k = a.some((c) => c.loai == "G" || c.vs.some((v) => /GẤP/.test(v.goc))) ? 0 : chinh(a).length ? 1 : a.length ? 2 : 3;
@@ -573,7 +560,7 @@ const canChi = (y) => ["Giáp", "Ất", "Bính", "Đinh", "Mậu", "Kỷ", "Canh
       el2("span", "ten o", b, (c.thieuNoi ? "Thiếu địa chỉ" : c.nhan) + " · " + c.ten);
       ic2(c.ic, b);
     });
-    if (!l.length) el2("div", "trong", p, "Không có việc");
+    if (!t.length) el2("div", "trong", p, "Không có việc");
     thanhVat2(p, nho(t));
   }, veThang2 = function(p) {
     const y = nam(chon), m = thang(chon), f = soNgay(y, m, 1), z = soNgay(y, m + 1, 1), g = el2("div", "gr", p);
@@ -592,7 +579,6 @@ const canChi = (y) => ["Giáp", "Ất", "Bính", "Đinh", "Mậu", "Kỷ", "Canh
     const t = cua(chon), l = xep(chinh(t)), h = el2("div", "hg", p);
     el2("span", "", h, THU[thu(chon)] + ", " + nt(chon));
     if (nho(t).length) nut2("", h, () => {
-      vat = true;
       man = 0;
       di2();
     }, "Việc vặt ›");
@@ -748,7 +734,7 @@ const canChi = (y) => ["Giáp", "Ất", "Bính", "Đinh", "Mậu", "Kỷ", "Canh
   var el = el2, ic = ic2, nut = nut2, bao = bao2, loiChu = loiChu2, oTich = oTich2, doiCanh = doiCanh2, dau = dau2, thanhVat = thanhVat2, veNgay = veNgay2, veTuan = veTuan2, veThang = veThang2, veNam = veNam2, ve = ve2, di = di2, hang = hang2, veCT = veCT2;
   const q = (i) => document.getElementById(i);
   const THU = ["Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy", "Chủ nhật"], T7 = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"], MH = ["Ngày", "Tuần", "Tháng", "Năm"];
-  let man = 0, nay = homNay(), chon = nay, vat = false, mo = null, duKhuyet = false;
+  let man = 0, nay = homNay(), chon = nay, mo = null, duKhuyet = false;
   let mcp = null, loi = null, lucLay = 0;
   const muc = /* @__PURE__ */ new Map(), quy = /* @__PURE__ */ new Map(), tich = /* @__PURE__ */ new Set(), dangGhi = /* @__PURE__ */ new Set();
   const nt = (n) => tuSo(n).getUTCDate() + "/" + (tuSo(n).getUTCMonth() + 1);
@@ -945,12 +931,10 @@ const canChi = (y) => ["Giáp", "Ất", "Bính", "Đinh", "Mậu", "Kỷ", "Canh
   MH.forEach((x, i) => nut2("", q("t"), () => {
     man = i;
     if (i == 0) chon = nay = homNay();
-    vat = false;
     di2();
   }, x));
   const buoc = (s) => {
     const y = nam(chon), m = thang(chon);
-    vat = false;
     chon = man == 0 ? chon + s : man == 1 ? chon + 7 * s : man == 2 ? soNgay(y, m + s, 1) : soNgay(y + s, m, 1);
     if (man == 2 && nam(chon) == nam(nay) && thang(chon) == thang(nay)) chon = nay;
     di2();
@@ -960,7 +944,6 @@ const canChi = (y) => ["Giáp", "Ất", "Bính", "Đinh", "Mậu", "Kỷ", "Canh
   q("toi").onclick = () => buoc(1);
   q("dt").onclick = () => {
     chon = nay;
-    vat = false;
     di2();
   };
   q("cu").lastElementChild.onclick = () => lay(true);
